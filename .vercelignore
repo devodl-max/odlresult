@@ -1,0 +1,11 @@
+# Never upload student data, secrets or local artefacts to Vercel
+Docs
+*.rar
+.env
+.env.*
+!.env.example
+storage
+review-deck
+scripts
+node_modules
+.next

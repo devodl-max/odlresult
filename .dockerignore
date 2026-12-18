@@ -1,0 +1,16 @@
+# Secrets must be passed at runtime, never baked into the image
+.env
+.env.*
+!.env.example
+
+node_modules
+.next
+npm-debug.log*
+review-deck
+storage/grade-cards/*.pdf
+storage/latest-results
+
+# Real marks sheets and local tooling never go into the image
+Docs
+scripts
+*.rar

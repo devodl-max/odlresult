@@ -1,0 +1,37 @@
+# Self-hosted stack: app + PostgreSQL. Put a TLS reverse proxy (nginx, Caddy) in front of port 3000.
+# Create a .env next to this file with JWT_SECRET, POSTGRES_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD (see .env.example).
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000" # only the reverse proxy on this host can reach it
+    environment:
+      DATABASE_URL: postgresql://ssu_user:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/ssu_results
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set to a strong random value}
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+      ADMIN_SESSION_NAME: ssu_admin_session
+    volumes:
+      - grade_card_cache:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ssu_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ssu_results
+    # No published port: the database is reachable only from the app container
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ssu_user -d ssu_results"]
+      interval: 5s
+      retries: 10
+    restart: always
+
+volumes:
+  postgres_data:
+  grade_card_cache:

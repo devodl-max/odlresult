@@ -1,0 +1,214 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["ssu_results"]
+}
+
+model Programme {
+  id         String    @id @default(uuid())
+  code       String    @unique
+  name       String
+  department String
+  duration   String?   @default("2 Years")
+  status     String    @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  courses       Course[]
+  students      Student[]
+  resultBatches ResultBatch[]
+
+  @@schema("ssu_results")
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  title       String
+  credits     Float
+  programmeId String
+  semester    String
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  programme     Programme      @relation(fields: [programmeId], references: [id])
+  courseResults CourseResult[]
+
+  @@schema("ssu_results")
+}
+
+model Student {
+  id          String   @id @default(uuid())
+  regNumber   String   @unique
+  rollNumber  String   @unique
+  name        String
+  dob         String   // YYYY-MM-DD format
+  programmeId String
+  batch       String
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  programme       Programme        @relation(fields: [programmeId], references: [id])
+  semesterResults SemesterResult[]
+  gradeCards      GradeCard[]
+
+  @@index([regNumber, dob, programmeId])
+  @@schema("ssu_results")
+}
+
+model ResultBatch {
+  id                 String   @id @default(uuid())
+  programmeId        String
+  semester           String
+  batch              String
+  academicSession    String
+  examinationSession String
+  examinationType    String   @default("REGULAR")
+  viewType           String   @default("GRADE_CARD") // MARKS or GRADE_CARD
+  sourceFile         String
+  status             String   @default("DRAFT") // DRAFT, VALIDATED, PUBLISHED, UNPUBLISHED, ARCHIVED
+  uploadedBy         String
+  createdAt          DateTime @default(now())
+  publishedAt        DateTime?
+
+  programme       Programme        @relation(fields: [programmeId], references: [id])
+  semesterResults SemesterResult[]
+
+  @@schema("ssu_results")
+}
+
+model SemesterResult {
+  id              String   @id @default(uuid())
+  studentId       String
+  resultBatchId   String?
+  semester        String
+  academicSession String
+  examSession     String
+  examType        String   @default("REGULAR")
+  viewType        String   @default("GRADE_CARD") // MARKS or GRADE_CARD
+  sgpa            Float?   // null when the result is INCOMPLETE or WITHHELD
+  resultStatus    String   // PASS, FAIL, INCOMPLETE, WITHHELD
+  declarationDate String
+  status          String   @default("DRAFT") // DRAFT, VALIDATED, READY, PUBLISHED, UNPUBLISHED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  student       Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  resultBatch   ResultBatch?   @relation(fields: [resultBatchId], references: [id], onDelete: SetNull)
+  courseResults CourseResult[]
+  gradeCards    GradeCard[]
+
+  @@unique([studentId, semester, academicSession])
+  @@index([status])
+  @@index([studentId, status])
+  @@schema("ssu_results")
+}
+
+model CourseResult {
+  id               String  @id @default(uuid())
+  semesterResultId String
+  courseId         String
+
+  // Marks-oriented fields
+  internalMarks    Float?
+  externalMarks    Float?
+  totalMarks       Float?
+  remarks          String?
+
+  // Credits as published on this grade card (course credits can change between sessions)
+  credits          Float?
+
+  // Grade-card fields. Final grade and grade point are blank for IA / RW courses.
+  assignmentGrade  String
+  endTermGrade     String
+  finalGrade       String  @default("")
+  gradePoint       Float?
+  status           String  // PASS, FAIL, IA, RW
+
+  semesterResult SemesterResult @relation(fields: [semesterResultId], references: [id], onDelete: Cascade)
+  course         Course         @relation(fields: [courseId], references: [id])
+
+  @@schema("ssu_results")
+}
+
+model GradeCard {
+  id               String   @id @default(uuid())
+  studentId        String
+  semesterResultId String   @unique
+  pdfPath          String
+  generatedAt      DateTime @default(now())
+
+  student        Student        @relation(fields: [studentId], references: [id])
+  semesterResult SemesterResult @relation(fields: [semesterResultId], references: [id], onDelete: Cascade)
+
+  @@schema("ssu_results")
+}
+
+model ResultImport {
+  id         String   @id @default(uuid())
+  filename   String
+  totalRows  Int
+  validRows  Int
+  errorCount Int
+  status     String   @default("DRAFT") // DRAFT, PUBLISHED
+  importedBy String
+  createdAt  DateTime @default(now())
+
+  @@schema("ssu_results")
+}
+
+model GradeScale {
+  id           String   @id @default(uuid())
+  symbol       String   @unique
+  minimumValue Float
+  maximumValue Float
+  meaning      String
+  status       String   @default("ACTIVE")
+
+  @@schema("ssu_results")
+}
+
+model AdminUser {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs AuditLog[]
+
+  @@schema("ssu_results")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  adminId   String?
+  action    String
+  resource  String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  admin AdminUser? @relation(fields: [adminId], references: [id])
+
+  @@schema("ssu_results")
+}
+
+// Shared counters for login throttling and per-account lockout (works across app instances)
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@schema("ssu_results")
+}
