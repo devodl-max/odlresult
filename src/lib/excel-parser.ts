@@ -469,6 +469,10 @@ function readCell(value: any): Cell {
   const text = String(value).trim();
   if (!text) return { kind: 'blank' };
   const u = text.toUpperCase().replace(/\.$/, '');
+  // "NA"/"N/A"/"-" marks a component column that does not apply to this course
+  // (e.g. a practical with no raw /100 assignment column); treat it as empty so the
+  // scaled column's mark is used instead of failing the row.
+  if (u === 'NA' || u === 'N/A' || u === 'N.A' || u === '-' || u === '--') return { kind: 'blank' };
   if (u === 'ABS' || u === 'AB' || u === 'ABSENT' || u === 'NO') return { kind: 'code', code: 'ABS' };
   if (u === 'NS' || u === 'IA' || u === 'RW') return { kind: 'code', code: u };
   if (u === 'ZERO' || u === 'NIL') return { kind: 'num', value: 0 };
