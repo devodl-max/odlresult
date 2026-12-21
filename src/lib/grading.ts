@@ -63,6 +63,49 @@ export function calculateSemesterResult(courses: CourseGradeInput[]): { sgpa: nu
   return { sgpa, resultStatus: statuses.includes('FAIL') ? 'FAIL' : 'PASS' };
 }
 
+/**
+ * Marks for one course, on each component's own scale.
+ * `internal` / `external` are null when the student was not-submitted / absent.
+ * The result matches exactly what the spreadsheet importer produces for the same marks.
+ */
+export interface RawCourseMarks {
+  internal: number | null;
+  external: number | null;
+  maxInternal: number;
+  maxExternal: number;
+  maxTotal: number;
+  internalOnly: boolean;
+  rw?: boolean; // Result Withheld
+}
+
+export interface ComputedCourseResult {
+  totalMarks: number | null;
+  assignmentGrade: string;
+  endTermGrade: string;
+  finalGrade: string;
+  gradePoint: number | null;
+  status: CourseStatus;
+  remarks: string;
+}
+
+/** Re-grade one course from its raw marks, using the same rules as the importer. */
+export function computeCourseResult(m: RawCourseMarks): ComputedCourseResult {
+  if (m.rw) {
+    return { totalMarks: null, assignmentGrade: 'RW', endTermGrade: m.internalOnly ? '—' : 'RW', finalGrade: '', gradePoint: null, status: 'RW', remarks: 'RW' };
+  }
+  const assignmentGrade = m.internal !== null ? gradeForPercent((m.internal / m.maxInternal) * 100).grade : 'NS';
+  const endTermGrade = m.internalOnly ? '—' : m.external !== null ? gradeForPercent((m.external / m.maxExternal) * 100).grade : 'AB';
+
+  if (m.internal === null || (!m.internalOnly && m.external === null)) {
+    // Assignment not submitted or absent in the end-term → Incomplete Assessment, no final grade
+    return { totalMarks: null, assignmentGrade, endTermGrade, finalGrade: '', gradePoint: null, status: 'IA', remarks: 'IA' };
+  }
+  const total = round2(m.internal + (m.internalOnly ? 0 : m.external ?? 0));
+  const band = gradeForPercent((total / m.maxTotal) * 100);
+  const status: CourseStatus = band.grade === 'F' ? 'FAIL' : 'PASS';
+  return { totalMarks: total, assignmentGrade, endTermGrade, finalGrade: band.grade, gradePoint: band.gradePoint, status, remarks: status };
+}
+
 /** "8" for whole numbers, otherwise up to two decimals; blank when there is no grade point. */
 export function formatGradePoint(gp: number | null | undefined): string {
   if (gp === null || gp === undefined || Number.isNaN(gp)) return '';

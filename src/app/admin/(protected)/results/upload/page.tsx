@@ -103,6 +103,8 @@ interface ValidationData {
     carriedForward?: boolean;
     status: string;
   }>;
+  changeSummary?: { changedStudents: number; newStudents: number; totalChanges: number };
+  changes?: Array<{ regNumber: string; studentName: string; courseCode: string; kind: 'changed' | 'added' | 'removed'; before: string; after: string }>;
 }
 
 export default function AdminResultUploadPage() {
@@ -689,6 +691,70 @@ export default function AdminResultUploadPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+
+          {validationData.existingResults > 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-3 bg-amber-100 text-amber-900 font-bold text-sm">
+                <AlertTriangle className="w-4 h-4" />
+                {validationData.existingResults} student(s) already have results for this semester — importing will overwrite them
+              </div>
+              {validationData.changeSummary && validationData.changeSummary.totalChanges > 0 ? (
+                <div className="p-4 space-y-2 text-xs">
+                  <p className="text-amber-900">
+                    <strong>{validationData.changeSummary.totalChanges}</strong> mark change(s) across{' '}
+                    <strong>{validationData.changeSummary.changedStudents}</strong> student(s)
+                    {validationData.changeSummary.newStudents > 0 && (
+                      <> · <strong>{validationData.changeSummary.newStudents}</strong> new student(s)</>
+                    )}
+                    . Review before confirming:
+                  </p>
+                  <div className="max-h-72 overflow-auto rounded-lg border border-amber-200 bg-white">
+                    <table className="w-full text-left">
+                      <thead className="text-slate-500 uppercase text-[10px] bg-slate-50 sticky top-0">
+                        <tr>
+                          <th className="px-3 py-1.5">Reg No.</th>
+                          <th className="px-3 py-1.5">Course</th>
+                          <th className="px-3 py-1.5">Change</th>
+                          <th className="px-3 py-1.5">Current</th>
+                          <th className="px-3 py-1.5">New</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {validationData.changes?.map((c, i) => (
+                          <tr key={i}>
+                            <td className="px-3 py-1.5 font-mono font-bold text-ssu-navy">{c.regNumber}</td>
+                            <td className="px-3 py-1.5 font-mono">{c.courseCode}</td>
+                            <td className="px-3 py-1.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  c.kind === 'added'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : c.kind === 'removed'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {c.kind}
+                              </span>
+                            </td>
+                            <td className="px-3 py-1.5 text-rose-700 line-through font-mono">{c.before}</td>
+                            <td className="px-3 py-1.5 text-emerald-800 font-bold font-mono">{c.after}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {validationData.changeSummary.totalChanges > (validationData.changes?.length || 0) && (
+                    <p className="text-slate-500">Showing the first {validationData.changes?.length} changes.</p>
+                  )}
+                </div>
+              ) : (
+                <p className="px-4 py-3 text-xs text-slate-600">
+                  The marks in this file match what is already stored — re-importing will not change any marks.
+                </p>
+              )}
             </div>
           )}
 

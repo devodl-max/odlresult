@@ -86,6 +86,88 @@ export function calculateSgpa(courses: ImportCourseResult[]) {
   return calculateSemesterResult(courses);
 }
 
+export interface ReuploadChange {
+  regNumber: string;
+  studentName: string;
+  courseCode: string;
+  kind: 'changed' | 'added' | 'removed';
+  before: string;
+  after: string;
+}
+
+export interface ReuploadDiff {
+  changes: ReuploadChange[];
+  changedStudents: number;
+  newStudents: number;
+}
+
+const markLabel = (total: number | null | undefined, grade: string, status: string) => {
+  const g = grade || status;
+  return total === null || total === undefined ? `${status}` : `${total} (${g})`;
+};
+
+/**
+ * Compares the marks about to be imported against the results already stored for the same
+ * students in this semester + academic session, so the admin sees exactly what an overwrite changes.
+ */
+export async function computeReuploadDiff(
+  students: ImportStudentRecord[],
+  semester: string,
+  academicSession: string
+): Promise<ReuploadDiff> {
+  const regs = students.map((s) => s.regNumber);
+  const existingStudents = await db.student.findMany({
+    where: { regNumber: { in: regs } },
+    select: { id: true, regNumber: true },
+  });
+  const idByReg = new Map(existingStudents.map((s) => [s.regNumber, s.id]));
+  const existing = existingStudents.length
+    ? await db.semesterResult.findMany({
+        where: { studentId: { in: existingStudents.map((s) => s.id) }, semester, academicSession },
+        include: { courseResults: { include: { course: { select: { code: true } } } } },
+      })
+    : [];
+  const existingByStudent = new Map(existing.map((sr) => [sr.studentId, sr]));
+
+  const changes: ReuploadChange[] = [];
+  const changedStudents = new Set<string>();
+  let newStudents = 0;
+
+  for (const s of students) {
+    const sid = idByReg.get(s.regNumber);
+    const prior = sid ? existingByStudent.get(sid) : undefined;
+    if (!prior) {
+      newStudents++;
+      continue; // brand-new result; the overwrite warning already counts new students separately
+    }
+    const priorByCode = new Map(prior.courseResults.map((cr) => [cr.course.code, cr]));
+    const newCodes = new Set(s.courses.map((c) => c.courseCode));
+
+    for (const c of s.courses) {
+      const old = priorByCode.get(c.courseCode);
+      const after = markLabel(c.totalMarks ?? null, c.finalGrade, c.status);
+      if (!old) {
+        changes.push({ regNumber: s.regNumber, studentName: s.studentName, courseCode: c.courseCode, kind: 'added', before: '—', after });
+        changedStudents.add(s.regNumber);
+        continue;
+      }
+      const before = markLabel(old.totalMarks ?? null, old.finalGrade, old.status);
+      if (before !== after) {
+        changes.push({ regNumber: s.regNumber, studentName: s.studentName, courseCode: c.courseCode, kind: 'changed', before, after });
+        changedStudents.add(s.regNumber);
+      }
+    }
+    for (const cr of prior.courseResults) {
+      if (!newCodes.has(cr.course.code)) {
+        changes.push({ regNumber: s.regNumber, studentName: s.studentName, courseCode: cr.course.code, kind: 'removed', before: markLabel(cr.totalMarks ?? null, cr.finalGrade, cr.status), after: '—' });
+        changedStudents.add(s.regNumber);
+      }
+    }
+  }
+
+  return { changes, changedStudents: changedStudents.size, newStudents };
+}
+
 export async function importResultBatch(
   students: ImportStudentRecord[],
   meta: ImportBatchMeta,

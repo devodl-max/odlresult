@@ -3,7 +3,7 @@ import path from 'path';
 import { getAdminSession, isAdminRole } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { inspectSpreadsheet, validateMultiCourseSpreadsheet, ExcelValidationResult } from '@/lib/excel-parser';
-import { checkImportPreconditions, importResultBatch, ImportStudentRecord } from '@/lib/result-import';
+import { checkImportPreconditions, computeReuploadDiff, importResultBatch, ImportStudentRecord } from '@/lib/result-import';
 import { logAudit } from '@/lib/audit';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -158,6 +158,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'VALIDATE') {
+      // When this file would overwrite existing results, show exactly what changes
+      const diff =
+        validation.isValid && preconditions.conflictingResults > 0
+          ? await computeReuploadDiff(students, meta.semester, meta.academicSession)
+          : { changes: [], changedStudents: 0, newStudents: 0 };
+
       return NextResponse.json({
         success: true,
         data: {
@@ -173,6 +179,8 @@ export async function POST(req: NextRequest) {
           isValid: validation.isValid,
           viewType: validation.viewType,
           previewRows: validation.processedRows.slice(0, 50),
+          changeSummary: { changedStudents: diff.changedStudents, newStudents: diff.newStudents, totalChanges: diff.changes.length },
+          changes: diff.changes.slice(0, 200),
         },
       });
     }

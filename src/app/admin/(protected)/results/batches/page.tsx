@@ -1,6 +1,6 @@
 import React from 'react';
 import { db } from '@/lib/db';
-import { Layers, FileSpreadsheet, CheckCircle2, ShieldAlert, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, Download, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { BatchActions } from './BatchActions';
 
@@ -39,13 +39,22 @@ export default async function ResultBatchesPage() {
           </p>
         </div>
 
-        <Link
-          href="/admin/results/upload"
-          className="inline-flex items-center gap-2 bg-ssu-navy hover:bg-ssu-navy-light text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow transition-all"
-        >
-          <FileSpreadsheet className="w-4 h-4 text-ssu-gold" />
-          Upload New Batch
-        </Link>
+        <div className="flex items-center gap-2">
+          <a
+            href="/api/admin/export/marks"
+            className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-ssu-navy font-semibold text-xs px-4 py-2.5 rounded-lg shadow border border-slate-300 transition-all"
+          >
+            <Download className="w-4 h-4 text-ssu-gold" />
+            Download All Marks
+          </a>
+          <Link
+            href="/admin/results/upload"
+            className="inline-flex items-center gap-2 bg-ssu-navy hover:bg-ssu-navy-light text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow transition-all"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-ssu-gold" />
+            Upload New Batch
+          </Link>
+        </div>
       </div>
 
       {/* Batches Table */}
@@ -59,6 +68,7 @@ export default async function ResultBatchesPage() {
               <th className="p-4 border-b border-ssu-gold text-center">Missing DOB</th>
               <th className="p-4 border-b border-ssu-gold text-center">Students</th>
               <th className="p-4 border-b border-ssu-gold text-center">Status</th>
+              <th className="p-4 border-b border-ssu-gold text-center">Marks</th>
               <th className="p-4 border-b border-ssu-gold text-center">Actions</th>
             </tr>
           </thead>
@@ -100,6 +110,24 @@ export default async function ResultBatchesPage() {
                   >
                     {b.status}
                   </span>
+                </td>
+                <td className="p-4 text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    <a
+                      href={`/api/admin/export/marks?batchId=${b.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-ssu-navy bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded border border-slate-300"
+                      title="Download this batch's marks"
+                    >
+                      <Download className="w-3.5 h-3.5 text-ssu-gold" /> Excel
+                    </a>
+                    <Link
+                      href={`/admin/results/batches/${b.id}/marks`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-ssu-navy bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded border border-slate-300"
+                      title="Edit marks in the browser"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-ssu-gold" /> Edit
+                    </Link>
+                  </div>
                 </td>
                 <td className="p-4 text-center">
                   <BatchActions batchId={b.id} currentStatus={b.status} missingDob={missingDobByBatch.get(b.id) || 0} />

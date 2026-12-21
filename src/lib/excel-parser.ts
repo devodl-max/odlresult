@@ -31,6 +31,12 @@ export interface DetectedCourseMapping {
   totalCol?: string;
   status: 'READY' | 'WARNING' | 'NEEDS_CREDITS';
   note?: string;
+  // Maximum marks for each component and the total, plus whether the course is internal-only.
+  // Used to re-grade edited marks with the same rules the importer applies.
+  maxInternal: number;
+  maxExternal: number;
+  maxTotal: number;
+  internalOnly: boolean;
 }
 
 export interface DetectedSheetMetadata {
@@ -432,6 +438,10 @@ export function inspectSpreadsheet(buffer: Buffer, filename: string, sheetName?:
     totalCol: describe(g.total),
     status: g.problem ? 'WARNING' : 'READY',
     note: g.problem,
+    maxInternal: g.assignment?.scaled.max ?? 0,
+    maxExternal: g.endTerm?.scaled.max ?? 0,
+    maxTotal: g.totalMax,
+    internalOnly: g.internalOnly,
   }));
 
   const studentRowsCount = rawMatrix
