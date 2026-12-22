@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminSession, isAdminRole } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { computeCourseResult, calculateSemesterResult } from '@/lib/grading';
+import { computeCourseResult, calculateSemesterResult, componentMinimumApplies } from '@/lib/grading';
 import { courseMaxes } from '@/lib/course-maxes';
 
 export const dynamic = 'force-dynamic';
@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
       maxTotal: m.maxTotal,
       internalOnly: m.internalOnly,
       rw: !!edit.rw,
+      componentMinimum: componentMinimumApplies(sr.academicSession),
     });
 
     const before = `${cr.internalMarks ?? '-'}/${cr.externalMarks ?? '-'} ${cr.finalGrade || cr.status}`;

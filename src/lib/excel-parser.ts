@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { formatDobValue, isValidIsoDob } from '@/lib/date-utils';
-import { gradeForPercent } from '@/lib/grading';
+import { componentMinimumApplies, finalBandForCourse, gradeForPercent } from '@/lib/grading';
 
 /**
  * Reader for the Controller of Examinations (COE) marks sheets, e.g.
@@ -548,6 +548,8 @@ export function validateMultiCourseSpreadsheet(
 ): ExcelValidationResult {
   const issues: ExcelValidationIssue[] = [];
   const processedRows: ProcessedResultRow[] = [];
+  // Revised passing criteria: 40% in each component, academic year 2025-26 onwards
+  const componentMinimum = componentMinimumApplies(metadata.academicSession);
   const fail = (message: string): ExcelValidationResult => ({
     totalRows: 0,
     validRowsCount: 0,
@@ -725,7 +727,18 @@ export function validateMultiCourseSpreadsheet(
         continue;
       }
 
-      const band = gradeForPercent((total / g.totalMax) * 100);
+      const { band, failedComponents } = finalBandForCourse({
+        internal: assgMark,
+        external: g.internalOnly ? null : endMark,
+        maxInternal: g.assignment!.scaled.max,
+        maxExternal: g.endTerm?.scaled.max ?? 0,
+        maxTotal: g.totalMax,
+        internalOnly: g.internalOnly,
+        componentMinimum,
+      });
+      if (failedComponents.length) {
+        issue(`below 40% in ${failedComponents.join(' and ')} — graded F under the revised passing criteria (2025-26 onwards).`, 'warning');
+      }
       const status = band.grade === 'F' ? 'FAIL' : 'PASS';
       processedRows.push({ ...base, totalMarks: total, remarks: status, assignmentGrade, endTermGrade, finalGrade: band.grade, gradePoint: band.gradePoint, status });
     }

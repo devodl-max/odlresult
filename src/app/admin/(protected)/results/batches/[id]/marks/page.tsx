@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Download } from 'lucide-react';
 import { db } from '@/lib/db';
-import { formatSgpa } from '@/lib/grading';
+import { componentMinimumApplies, formatSgpa } from '@/lib/grading';
 import { courseMaxes } from '@/lib/course-maxes';
 import { MarksEditor, EditorStudent } from './MarksEditor';
 
@@ -79,7 +79,10 @@ export default async function BatchMarksPage({ params }: { params: Promise<{ id:
         </div>
         <p className="text-xs text-slate-500 mt-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
           Editing a student&apos;s marks recomputes their grades, grade points, SGPA and result automatically. Grade Card PDFs
-          regenerate on next download. Changes apply to this batch whether it is a draft or already published.
+          regenerate on next download. Changes apply to this batch whether it is a draft or already published.{' '}
+          {componentMinimumApplies(batch.academicSession)
+            ? 'Revised passing criteria apply (2025-26 onwards): a course is F if Internal Assessment or End Semester marks are below 40%, even when the total is 40% or more.'
+            : 'This batch is from before 2025-26, so only the overall 40% pass mark applies.'}
         </p>
       </div>
 
